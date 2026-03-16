@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Results</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts for Modern Typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <!-- Animated Background Elements -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+
+    <div class="form-wrapper">
+        <div class="form-container results-container">
+            <div class="form-header">
+                <div class="icon-container success-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                </div>
+                <h1>Link Processed Successfully</h1>
+                <p>Here are the details from your shared video.</p>
+            </div>
+
+            <div class="results-content" id="results-content">
+                <!-- Data will be injected here via JS -->
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Loading video details...</p>
+                </div>
+            </div>
+
+            <a href="index.html" class="submit-btn back-btn" style="text-decoration: none; margin-top: 24px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Share Another Link</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Template for results -->
+    <template id="results-template">
+        <div class="video-card">
+            <div class="video-thumbnail-container">
+                <img id="vid-thumbnail" class="video-thumbnail" src="" alt="Video Thumbnail">
+                <!-- Added Download Button Overlay -->
+                <a id="download-btn" href="#" class="download-overlay-btn" title="Download Thumbnail">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </a>
+            </div>
+            <h2 id="vid-title" class="video-title">Video Title</h2>
+
+            <div class="video-stats">
+                <div class="stat-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                    <div>
+                        <span class="stat-value" id="vid-views">0</span>
+                        <span class="stat-label">Views</span>
+                    </div>
+                </div>
+
+                <div class="stat-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3">
+                        </path>
+                    </svg>
+                    <div>
+                        <span class="stat-value" id="vid-likes">0</span>
+                        <span class="stat-label">Likes</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="video-description">
+                <h3>Description</h3>
+                <p id="vid-desc">Description will appear here.</p>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const resultsContent = document.getElementById('results-content');
+            const template = document.getElementById('results-template');
+
+            // Check session storage for webhook data
+            const storedData = sessionStorage.getItem('webhookData');
+
+            // Default empty data if the webhook does not return anything or fetch failed
+            let videoData = {
+                title: "Information Not Available",
+                thumbnailUrl: "https://via.placeholder.com/600x400?text=No+Thumbnail",
+                views: "-",
+                likes: "-",
+                description: "No data was returned from the URL."
+            };
+
+            if (storedData) {
+                try {
+                    let parsed = JSON.parse(storedData);
+
+                    // n8n Webhook node typically returns an array when using 'allIncomingItems'
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        parsed = parsed[0];
+                    }
+
+                    if (parsed.error) {
+                        videoData.title = "Action Failed";
+                        videoData.description = parsed.error;
+                    } else {
+                        // Extract fields matching the n8n response
+                        if (parsed.title) videoData.title = parsed.title;
+                        if (parsed.thumbnail_url) videoData.thumbnailUrl = parsed.thumbnail_url;
+                        else if (parsed.thumbnailUrl || parsed.thumbnail || parsed.image) videoData.thumbnailUrl = parsed.thumbnailUrl || parsed.thumbnail || parsed.image;
+
+                        if (parsed.views !== undefined) videoData.views = parsed.views;
+                        if (parsed.likes !== undefined) videoData.likes = parsed.likes;
+                        if (parsed.description) videoData.description = parsed.description;
+                    }
+                } catch (e) {
+                    console.error("Error parsing stored data", e);
+                }
+            }
+
+            // Simulate slight delay for loading effect
+            setTimeout(() => {
+                const clone = template.content.cloneNode(true);
+
+                // Populate data
+                const thumbnailEl = clone.getElementById('vid-thumbnail');
+                thumbnailEl.src = videoData.thumbnailUrl;
+
+                clone.getElementById('vid-title').textContent = videoData.title;
+                clone.getElementById('vid-views').textContent = videoData.views;
+                clone.getElementById('vid-likes').textContent = videoData.likes;
+                clone.getElementById('vid-desc').textContent = videoData.description;
+
+                // Set download link
+                const downloadBtn = clone.getElementById('download-btn');
+                downloadBtn.href = videoData.thumbnailUrl;
+                downloadBtn.download = videoData.title ? `${videoData.title.substring(0, 25)}.jpg` : 'thumbnail.jpg';
+                // Trigger fetch to force download instead of opening image in new tab
+                downloadBtn.addEventListener('click', async function (e) {
+                    e.preventDefault();
+
+                    const btn = this;
+                    const originalText = btn.innerHTML;
+                    btn.classList.add('downloading');
+                    btn.innerHTML = 'Downloading...';
+
+                    try {
+                        const response = await fetch(videoData.thumbnailUrl);
+                        // Create a blob from the response
+                        const blob = await response.blob();
+                        const url = window.URL.createObjectURL(blob);
+
+                        const a = document.createElement('a');
+                        a.style.display = 'none';
+                        a.href = url;
+                        // For cross origin, download attribute might be ignored but we force it
+                        a.download = videoData.title ? `${videoData.title.trim().replace(/[^a-z0-9]/gi, '_').toLowerCase()}-thumbnail.jpg` : 'youtube-thumbnail.jpg';
+                        document.body.appendChild(a);
+                        a.click();
+                        window.URL.revokeObjectURL(url);
+                        document.body.removeChild(a);
+                    } catch (error) {
+                        // Fallback: If cors blocks fetch, just open in new tab
+                        window.open(videoData.thumbnailUrl, '_blank');
+                    } finally {
+                        btn.innerHTML = originalText;
+                        btn.classList.remove('downloading');
+                    }
+                });
+
+                // Add error handling for image load
+                thumbnailEl.addEventListener('error', function () {
+                    this.src = "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=1000"; // Fallback placeholder
+                });
+
+                resultsContent.innerHTML = ''; // clear loading
+                resultsContent.appendChild(clone);
+            }, 800);
+        });
+    </script>
+</body>
+
+</html>
+</body>
+
+</html>
